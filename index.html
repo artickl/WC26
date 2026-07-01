@@ -513,6 +513,19 @@ function connectorPath(num){
   const ctrl = [2*P[0] - 0.5*(A1[0]+A2[0]), 2*P[1] - 0.5*(A1[1]+A2[1])];
   return `M${C1[0]} ${C1[1]} L${A1[0]} ${A1[1]} Q${ctrl[0]} ${ctrl[1]} ${A2[0]} ${A2[1]} L${C2[0]} ${C2[1]}`;
 }
+function connectorBranchPath(num, slot){
+  const lvl = levelOf(num);
+  const Rc = RADIUS[lvl-1];
+  const Rp = RADIUS[lvl];
+  const childAngles = R32SET.has(num)
+    ? [childFlagAngle(num,0), childFlagAngle(num,1)]
+    : [angleOf(CHILDREN[num][0]), angleOf(CHILDREN[num][1])];
+  const childAng = childAngles[slot];
+  const [cx, cy] = pt(Rc, childAng);
+  const [ax, ay] = pt(Rp, childAng);
+  const [px, py] = pt(Rp, angleOf(num));
+  return `M${cx} ${cy} L${ax} ${ay} L${px} ${py}`;
+}
 // angle of one of a R32 node's two outer flags (slot 0/1)
 function childFlagAngle(num, slot){
   let n=0, target=-1;
@@ -552,11 +565,12 @@ function render(model){
 
   // Build connectors + dots/winner-flags for every match node
   let conns = "";
+  let passedConns = "";
   let dots = "";
   const nodeNums = [...R32_NUMS, 89,90,91,92,93,94,95,96,97,98,99,100,101,102,104];
   for (const num of nodeNums){
     const lvl = levelOf(num);
-    if (lvl<=4) conns += `<path class="conn${model[num].winner ? " passed" : ""}" d="${connectorPath(num)}"/>`;
+    if (lvl<=4) conns += `<path class="conn" d="${connectorPath(num)}"/>`;
     const ang = angleOf(num);
     if (num===ROOT) continue; // final handled at center
     const [x,y] = pt(RADIUS[lvl], ang);
@@ -564,6 +578,8 @@ function render(model){
     if (w){
       newWinners[num] = w;
       const pop = (prevWinners[num]!==w) ? " pop" : "";
+      const wonSlot = winnerIndex(model[num].score);
+      if (lvl<=4 && wonSlot!=null) passedConns += `<path class="conn passed" d="${connectorBranchPath(num, wonSlot)}"/>`;
       flags.push({x,y,team:w,cls:`r${lvl}${pop}`,
                   tip:winnerTip(model, num)});
     } else {
@@ -598,7 +614,7 @@ function render(model){
   }
 
   // Assemble SVG (lines + dots + trophy) then the flag overlay
-  let html = `<svg viewBox="0 0 1000 1000" role="img">${conns}${center}${dots}</svg>`;
+  let html = `<svg viewBox="0 0 1000 1000" role="img">${conns}${passedConns}${center}${dots}</svg>`;
   const allFlags = champFlag ? flags.concat([champFlag]) : flags;
   for (const fl of allFlags){
     const w = fl.cls.indexOf("champ")>=0 ? "w320" : "w160";
