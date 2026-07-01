@@ -44,7 +44,10 @@
   }
   .stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
   .conn{fill:none;stroke:var(--line);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+  .conn.passed,.center-line.passed{stroke:#4a9d5b}
   .dot{fill:var(--line)}
+  .dot.next-game{fill:#c0563c}
+    .match-node{cursor:default}
   .center-line{stroke:var(--line);stroke-width:2.2}
 
   /* Flags are HTML imgs positioned over the SVG so circular clipping is trivial */
@@ -92,6 +95,9 @@
   .tooltip .tt-teams{font-weight:600;margin-top:2px}
   .tooltip .tt-score{margin-top:3px;font-size:16px;font-weight:800}
   .tooltip .tt-score.pending{font-size:12px;font-weight:500;color:#cfc9bd}
+  .tooltip .tt-lines{margin-top:6px;font-size:11px;font-weight:500;color:#cfc9bd;text-align:middle;white-space:normal}
+  .tooltip .tt-line + .tt-line{margin-top:2px}
+  .tooltip .tt-ground{margin-top:4px;font-size:11px;color:#cfc9bd}
 
   footer{
     color:var(--muted);font-size:12.5px;text-align:center;
@@ -288,7 +294,7 @@ function buildModel(feed){
     const m = feed[num] || {};
     const sc = m.score;
     node[num] = { participants:p, winner:winner(num), score:sc, label:scoreLabel(sc),
-                  date:m.date||"", time:m.time||"" };
+                  date:m.date||"", time:m.time||"", ground:m.ground||"" };
   }
   return node;
 }
@@ -296,19 +302,80 @@ function buildModel(feed){
 /* ------------------------------ Rendering --------------------------------- */
 const stage = document.getElementById("stage");
 let prevWinners = {}; // num -> winner team, for diff/pop animation
+let teamGroups = {}; // team -> group name from the group stage feed
+let teamGroupMatches = {}; // team -> group-stage results lines
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function kickoff(node){ // "2026-06-28" + "12:00 UTC-7" -> "28 Jun · 12:00 UTC-7"
-  if (!node.date) return "Not played yet";
+  if (!node.date) return "";
   const m = node.date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   const day = m ? `${+m[3]} ${MONTHS[+m[2]-1]}` : node.date;
   return node.time ? `${day} · ${node.time}` : day;
+}
+function groupMapFrom(matches){
+  const groups = {};
+  for (const match of matches){
+    if (!match || !match.group) continue;
+    if (match.team1 && !groups[match.team1]) groups[match.team1] = match.group;
+    if (match.team2 && !groups[match.team2]) groups[match.team2] = match.group;
+  }
+  return groups;
+}
+function tooltipScore(score){
+  if (!score) return "";
+  if (score.p){
+    const base = score.et || score.ft || score.p;
+    return `${base[0]}:${base[1]} (${score.p[0]}:${score.p[1]} pens)`;
+  }
+  if (score.et) return `${score.et[0]}:${score.et[1]} aet`;
+  if (score.ft) return `${score.ft[0]}:${score.ft[1]}`;
+  return "";
+}
+function groupMatchesFrom(matches){
+  const grouped = {};
+  for (const match of matches){
+    if (!match || !match.group || match.num != null) continue;
+    const line = `${match.team1} vs ${match.team2}${tooltipScore(match.score) ? ` ${tooltipScore(match.score)}` : ""}`;
+    if (match.team1){
+      if (!grouped[match.team1]) grouped[match.team1] = [];
+      grouped[match.team1].push(line);
+    }
+    if (match.team2){
+      if (!grouped[match.team2]) grouped[match.team2] = [];
+      grouped[match.team2].push(line);
+    }
+  }
+  return grouped;
 }
 // tooltip fields for a match node (same match backs both its outer flags and its winner flag)
 function tipFor(model, num){
   const n = model[num];
   const teams = `${n.participants[0]||"TBD"} vs ${n.participants[1]||"TBD"}`;
-  return { round:roundName(num), teams, score:n.label, when:n.label?"":kickoff(n) };
+  return { round:roundName(num), teams, score:n.label, when:n.label?"":kickoff(n), ground:n.ground||"", lines:[] };
+}
+function groupTip(team){
+  return {
+    round: teamGroups[team] || "Group Stage",
+    teams: team,
+    score: "",
+    when: "",
+    ground: "",
+    lines: teamGroupMatches[team] || []
+  };
+}
+function winnerTip(model, num){
+  const tip = tipFor(model, num);
+  tip.round = `Winner of ${tip.round}`;
+  return tip;
+}
+function nextPendingDate(model){
+  let nextDate = "";
+  for (const num of [...R32_NUMS, 89,90,91,92,93,94,95,96,97,98,99,100,101,102,104]){
+    const node = model[num];
+    if (!node || node.winner || !node.date) continue;
+    if (!nextDate || node.date < nextDate) nextDate = node.date;
+  }
+  return nextDate;
 }
 
 function connectorPath(num){
@@ -351,6 +418,7 @@ function trophySVG(){
 function render(model){
   const newWinners = {};
   const flags = []; // {x,y,team,cls,title}
+  const nextDate = nextPendingDate(model);
 
   // 32 outer flags (always shown)
   FLAG_ORDER.forEach((f,i)=>{
@@ -360,7 +428,7 @@ function render(model){
     const win = model[f.num].winner;
     const elim = win && win!==team; // this team lost its R32 match
     flags.push({x,y,team,cls:"r0"+(elim?" eliminated":(win===team?" win":"")),
-                tip:tipFor(model,f.num)});
+                tip:groupTip(team)});
   });
 
   // Build connectors + dots/winner-flags for every match node
@@ -369,7 +437,7 @@ function render(model){
   const nodeNums = [...R32_NUMS, 89,90,91,92,93,94,95,96,97,98,99,100,101,102,104];
   for (const num of nodeNums){
     const lvl = levelOf(num);
-    if (lvl<=4) conns += `<path class="conn" d="${connectorPath(num)}"/>`;
+    if (lvl<=4) conns += `<path class="conn${model[num].winner ? " passed" : ""}" d="${connectorPath(num)}"/>`;
     const ang = angleOf(num);
     if (num===ROOT) continue; // final handled at center
     const [x,y] = pt(RADIUS[lvl], ang);
@@ -377,23 +445,23 @@ function render(model){
     if (w){
       newWinners[num] = w;
       const pop = (prevWinners[num]!==w) ? " pop" : "";
-      // A winner flag sits on the way toward the center, so its tooltip describes
-      // where the team goes NEXT (result if played, otherwise the schedule) rather
-      // than the match it already won. The match just won is still on the team's
-      // outer flag. PARENT[num] is the next-round match; fall back to num if absent.
-      const nextNum = PARENT[num];
       flags.push({x,y,team:w,cls:`r${lvl}${pop}`,
-                  tip: nextNum!=null ? tipFor(model,nextNum) : tipFor(model,num)});
+                  tip:winnerTip(model, num)});
     } else {
-      dots += `<circle class="dot" cx="${x}" cy="${y}" r="3.4"/>`;
+      const t = tipFor(model, num);
+      const nextCls = model[num].date && model[num].date===nextDate ? " next-game" : "";
+      dots += `<circle class="dot match-node${nextCls}" cx="${x}" cy="${y}" r="6" `+
+              `data-round="${escapeAttr(t.round)}" data-teams="${escapeAttr(t.teams)}" `+
+              `data-score="${escapeAttr(t.score||"")}" data-when="${escapeAttr(t.when||"")}" `+
+              `data-ground="${escapeAttr(t.ground||"")}"/>`;
     }
   }
 
   // Final / center
   const finalNode = model[ROOT];
   const sf1 = pt(RADIUS[4], angleOf(101)), sf2 = pt(RADIUS[4], angleOf(102));
-  let center = `<line class="center-line" x1="${CX}" y1="${CY}" x2="${sf1[0]}" y2="${sf1[1]}"/>
-                <line class="center-line" x1="${CX}" y1="${CY}" x2="${sf2[0]}" y2="${sf2[1]}"/>`;
+  let center = `<line class="center-line${model[101].winner ? " passed" : ""}" x1="${CX}" y1="${CY}" x2="${sf1[0]}" y2="${sf1[1]}"/>
+                <line class="center-line${model[102].winner ? " passed" : ""}" x1="${CX}" y1="${CY}" x2="${sf2[0]}" y2="${sf2[1]}"/>`;
   let champFlag = null;
   if (finalNode.winner){
     newWinners[ROOT] = finalNode.winner;
@@ -401,7 +469,13 @@ function render(model){
     const t = tipFor(model,ROOT); t.round = "Champion";
     champFlag = {x:CX,y:CY,team:finalNode.winner,cls:`champ${pop}`,tip:t};
   } else {
+    const t = tipFor(model, ROOT);
     center += trophySVG();
+    const nextCls = finalNode.date && finalNode.date===nextDate ? " next-game" : "";
+    dots += `<circle class="dot match-node${nextCls}" cx="${CX}" cy="${CY}" r="4" `+
+            `data-round="${escapeAttr(t.round)}" data-teams="${escapeAttr(t.teams)}" `+
+            `data-score="${escapeAttr(t.score||"")}" data-when="${escapeAttr(t.when||"")}" `+
+            `data-ground="${escapeAttr(t.ground||"")}"/>`;
   }
 
   // Assemble SVG (lines + dots + trophy) then the flag overlay
@@ -412,9 +486,10 @@ function render(model){
     const src = flagURL(fl.team, w);
     const left = (fl.x/1000*100).toFixed(3);
     const top  = (fl.y/1000*100).toFixed(3);
-    const t = fl.tip || {round:"",teams:fl.team,score:"",when:""};
+    const t = fl.tip || {round:"",teams:fl.team,score:"",when:"",ground:"",lines:[]};
     const data = `data-round="${escapeAttr(t.round)}" data-teams="${escapeAttr(t.teams)}" `+
-                 `data-score="${escapeAttr(t.score||"")}" data-when="${escapeAttr(t.when||"")}"`;
+                 `data-score="${escapeAttr(t.score||"")}" data-when="${escapeAttr(t.when||"")}" `+
+           `data-ground="${escapeAttr(t.ground||"")}" data-lines="${escapeAttr((t.lines||[]).join("\n"))}"`;
     if (src){
       // on image error, fall back to a neutral circle so the bracket never gaps
       html += `<img class="flag ${fl.cls}" src="${src}" alt="${fl.team}" ${data} loading="lazy"
@@ -430,7 +505,7 @@ function render(model){
 
 function roundName(num){
   const l = levelOf(num);
-  return ["","Round of 32","Round of 16","Quarter-final","Semi-final","Final"][l];
+  return ["Group","Round of 32","Round of 16","Quarter-final","Semi-final","Final"][l];
 }
 function escapeAttr(s){ return String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
 function escapeHTML(s){ return escapeAttr(s).replace(/>/g,"&gt;"); }
@@ -445,10 +520,14 @@ function showTip(el){
   if (!d || !d.teams) return;
   const scoreHTML = d.score
     ? `<div class="tt-score">${escapeHTML(d.score)}</div>`
-    : `<div class="tt-score pending">${escapeHTML(d.when || "Not played yet")}</div>`;
+    : `<div class="tt-score pending">${escapeHTML(d.when || "")}</div>`;
+  const linesHTML = d.lines
+    ? `<div class="tt-lines">${d.lines.split("\n").filter(Boolean).map(line => `<div class="tt-line">${escapeHTML(line)}</div>`).join("")}</div>`
+    : "";
+  const groundHTML = d.ground ? `<div class="tt-ground">${escapeHTML(d.ground)}</div>` : "";
   tipEl.innerHTML =
     (d.round ? `<div class="tt-round">${escapeHTML(d.round)}</div>` : "") +
-    `<div class="tt-teams">${escapeHTML(d.teams)}</div>` + scoreHTML;
+    `<div class="tt-teams">${escapeHTML(d.teams)}</div>` + scoreHTML + linesHTML + groundHTML;
   const r = el.getBoundingClientRect();
   const cx = Math.min(Math.max(r.left + r.width/2, 8), window.innerWidth - 8);
   const flip = r.top < 90; // near top edge -> show below the flag
@@ -461,15 +540,15 @@ function hideTip(){ tipEl.classList.remove("on"); }
 
 // hover (desktop)
 stage.addEventListener("pointerover", e=>{
-  const el = e.target.closest(".flag");
+  const el = e.target.closest(".flag, .match-node");
   if (el && e.pointerType!=="touch") showTip(el);
 });
 stage.addEventListener("pointerout", e=>{
-  if (e.target.closest(".flag") && e.pointerType!=="touch") hideTip();
+  if (e.target.closest(".flag, .match-node") && e.pointerType!=="touch") hideTip();
 });
 // tap (touch): toggle, and dismiss when tapping elsewhere
 stage.addEventListener("click", e=>{
-  const el = e.target.closest(".flag");
+  const el = e.target.closest(".flag, .match-node");
   if (el){ e.stopPropagation(); tipEl.classList.contains("on") ? hideTip() : showTip(el); }
 });
 document.addEventListener("click", ()=>hideTip());
@@ -489,6 +568,8 @@ function stamp(ok, msg){
 async function tick(){
   try{
     const raw = await fetchResults();
+    teamGroups = groupMapFrom(raw);
+    teamGroupMatches = groupMatchesFrom(raw);
     const model = buildModel(normalize(raw));
     lastGoodAt = new Date();
     render(model);
