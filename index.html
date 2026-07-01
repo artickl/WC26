@@ -396,8 +396,35 @@ let teamGroups = {}; // team -> group name from the group stage feed
 let teamGroupMatches = {}; // team -> group-stage results lines
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-function kickoff(node){ // "2026-06-28" + "12:00 UTC-7" -> "28 Jun · 12:00 UTC-7"
+function parseKickoffDate(node){
+  if (!node.date || !node.time) return null;
+  const dateMatch = node.date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const timeMatch = node.time.match(/^(\d{2}):(\d{2}) UTC([+-]\d{1,2})(?::(\d{2}))?$/);
+  if (!dateMatch || !timeMatch) return null;
+  const year = Number(dateMatch[1]);
+  const month = Number(dateMatch[2]);
+  const day = Number(dateMatch[3]);
+  const hour = Number(timeMatch[1]);
+  const minute = Number(timeMatch[2]);
+  const offsetHours = Number(timeMatch[3]);
+  const offsetMinutes = Number(timeMatch[4] || 0);
+  const totalOffsetMinutes = offsetHours * 60 + (offsetHours < 0 ? -offsetMinutes : offsetMinutes);
+  const utcMillis = Date.UTC(year, month - 1, day, hour, minute) - totalOffsetMinutes * 60000;
+  const kickoffDate = new Date(utcMillis);
+  return Number.isNaN(kickoffDate.getTime()) ? null : kickoffDate;
+}
+function kickoff(node){ // "2026-06-28" + "12:00 UTC-7" -> local browser time
   if (!node.date) return "";
+  const localKickoff = parseKickoffDate(node);
+  if (localKickoff){
+    const day = new Intl.DateTimeFormat(undefined, {day:"numeric", month:"short"}).format(localKickoff);
+    const time = new Intl.DateTimeFormat(undefined, {
+      hour:"numeric",
+      minute:"2-digit",
+      timeZoneName:"short"
+    }).format(localKickoff);
+    return `${day} · ${time}`;
+  }
   const m = node.date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   const day = m ? `${+m[3]} ${MONTHS[+m[2]-1]}` : node.date;
   return node.time ? `${day} · ${node.time}` : day;
