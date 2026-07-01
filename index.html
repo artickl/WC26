@@ -45,6 +45,7 @@
   .stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
   .conn{fill:none;stroke:var(--line);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
   .dot{fill:var(--line)}
+    .match-node{cursor:default}
   .center-line{stroke:var(--line);stroke-width:2.2}
 
   /* Flags are HTML imgs positioned over the SVG so circular clipping is trivial */
@@ -92,6 +93,7 @@
   .tooltip .tt-teams{font-weight:600;margin-top:2px}
   .tooltip .tt-score{margin-top:3px;font-size:16px;font-weight:800}
   .tooltip .tt-score.pending{font-size:12px;font-weight:500;color:#cfc9bd}
+  .tooltip .tt-ground{margin-top:4px;font-size:11px;color:#cfc9bd}
 
   footer{
     color:var(--muted);font-size:12.5px;text-align:center;
@@ -288,7 +290,7 @@ function buildModel(feed){
     const m = feed[num] || {};
     const sc = m.score;
     node[num] = { participants:p, winner:winner(num), score:sc, label:scoreLabel(sc),
-                  date:m.date||"", time:m.time||"" };
+                  date:m.date||"", time:m.time||"", ground:m.ground||"" };
   }
   return node;
 }
@@ -308,7 +310,7 @@ function kickoff(node){ // "2026-06-28" + "12:00 UTC-7" -> "28 Jun · 12:00 UTC-
 function tipFor(model, num){
   const n = model[num];
   const teams = `${n.participants[0]||"TBD"} vs ${n.participants[1]||"TBD"}`;
-  return { round:roundName(num), teams, score:n.label, when:n.label?"":kickoff(n) };
+  return { round:roundName(num), teams, score:n.label, when:n.label?"":kickoff(n), ground:n.ground||"" };
 }
 
 function connectorPath(num){
@@ -385,7 +387,11 @@ function render(model){
       flags.push({x,y,team:w,cls:`r${lvl}${pop}`,
                   tip: nextNum!=null ? tipFor(model,nextNum) : tipFor(model,num)});
     } else {
-      dots += `<circle class="dot" cx="${x}" cy="${y}" r="3.4"/>`;
+      const t = tipFor(model, num);
+      dots += `<circle class="dot match-node" cx="${x}" cy="${y}" r="6" `+
+              `data-round="${escapeAttr(t.round)}" data-teams="${escapeAttr(t.teams)}" `+
+              `data-score="${escapeAttr(t.score||"")}" data-when="${escapeAttr(t.when||"")}" `+
+              `data-ground="${escapeAttr(t.ground||"")}"/>`;
     }
   }
 
@@ -412,9 +418,10 @@ function render(model){
     const src = flagURL(fl.team, w);
     const left = (fl.x/1000*100).toFixed(3);
     const top  = (fl.y/1000*100).toFixed(3);
-    const t = fl.tip || {round:"",teams:fl.team,score:"",when:""};
+    const t = fl.tip || {round:"",teams:fl.team,score:"",when:"",ground:""};
     const data = `data-round="${escapeAttr(t.round)}" data-teams="${escapeAttr(t.teams)}" `+
-                 `data-score="${escapeAttr(t.score||"")}" data-when="${escapeAttr(t.when||"")}"`;
+                 `data-score="${escapeAttr(t.score||"")}" data-when="${escapeAttr(t.when||"")}" `+
+                 `data-ground="${escapeAttr(t.ground||"")}"`;
     if (src){
       // on image error, fall back to a neutral circle so the bracket never gaps
       html += `<img class="flag ${fl.cls}" src="${src}" alt="${fl.team}" ${data} loading="lazy"
@@ -446,9 +453,10 @@ function showTip(el){
   const scoreHTML = d.score
     ? `<div class="tt-score">${escapeHTML(d.score)}</div>`
     : `<div class="tt-score pending">${escapeHTML(d.when || "Not played yet")}</div>`;
+  const groundHTML = d.ground ? `<div class="tt-ground">${escapeHTML(d.ground)}</div>` : "";
   tipEl.innerHTML =
     (d.round ? `<div class="tt-round">${escapeHTML(d.round)}</div>` : "") +
-    `<div class="tt-teams">${escapeHTML(d.teams)}</div>` + scoreHTML;
+    `<div class="tt-teams">${escapeHTML(d.teams)}</div>` + scoreHTML + groundHTML;
   const r = el.getBoundingClientRect();
   const cx = Math.min(Math.max(r.left + r.width/2, 8), window.innerWidth - 8);
   const flip = r.top < 90; // near top edge -> show below the flag
@@ -461,15 +469,15 @@ function hideTip(){ tipEl.classList.remove("on"); }
 
 // hover (desktop)
 stage.addEventListener("pointerover", e=>{
-  const el = e.target.closest(".flag");
+  const el = e.target.closest(".flag, .match-node");
   if (el && e.pointerType!=="touch") showTip(el);
 });
 stage.addEventListener("pointerout", e=>{
-  if (e.target.closest(".flag") && e.pointerType!=="touch") hideTip();
+  if (e.target.closest(".flag, .match-node") && e.pointerType!=="touch") hideTip();
 });
 // tap (touch): toggle, and dismiss when tapping elsewhere
 stage.addEventListener("click", e=>{
-  const el = e.target.closest(".flag");
+  const el = e.target.closest(".flag, .match-node");
   if (el){ e.stopPropagation(); tipEl.classList.contains("on") ? hideTip() : showTip(el); }
 });
 document.addEventListener("click", ()=>hideTip());
