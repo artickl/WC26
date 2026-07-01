@@ -5,50 +5,125 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>World Cup 2026 — Circular Bracket</title>
 <meta name="description" content="Auto-updating circular bracket for the 2026 World Cup knockout stage. Static, client-side, no backend." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="World Cup 2026 — Circular Bracket" />
+<meta property="og:description" content="Auto-updating circular bracket for the 2026 World Cup knockout stage. Static, client-side, no backend." />
+<meta property="og:url" content="https://shadymccoy.github.io/WC26/" />
+<meta property="og:site_name" content="World Cup 2026 Bracket" />
+<meta property="og:image" content="https://shadymccoy.github.io/WC26/preview.png" />
+<meta property="og:image:alt" content="World Cup 2026 circular knockout bracket" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="World Cup 2026 — Circular Bracket" />
+<meta name="twitter:description" content="Auto-updating circular bracket for the 2026 World Cup knockout stage. Static, client-side, no backend." />
+<meta name="twitter:image" content="https://shadymccoy.github.io/WC26/preview.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffffff' stroke='%231c1b18' stroke-width='3'/%3E%3Cpath d='M32 14l9 7-3 11H26l-3-11 9-7z' fill='%231c1b18'/%3E%3Cpath d='M23 21l-10 7 4 12 9 2 4-10-7-11zm18 0l-7 11 4 10 9-2 4-12-10-7zM26 42l-6 8 12 6 12-6-6-8H26z' fill='%231c1b18'/%3E%3C/svg%3E" />
 <style>
   :root{
-    --bg:#f2ede1;
+    --bg:#efe7d2;
+    --bg-deep:#d7cfb8;
+    --panel:#f8f3e7;
+    --panel-line:rgba(28,27,24,.1);
     --ink:#1c1b18;
-    --line:#2a2823;
-    --muted:#9a948a;
+    --line:#254f3b;
+    --muted:#746d60;
     --gold:#c8a24a;
+    --accent:#006341;
+    --next: #C8102E;
+    --shadow:0 24px 80px rgba(37,36,30,.14);
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
   body{
-    background:var(--bg);
+    position:relative;
+    overflow-x:hidden;
+    background:
+      radial-gradient(circle at top left, rgba(200,162,74,.18), transparent 28%),
+      radial-gradient(circle at top right, rgba(74,157,91,.15), transparent 24%),
+      linear-gradient(180deg, #f6f0df 0%, var(--bg) 45%, var(--bg-deep) 100%);
     color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    font-family:"Space Grotesk", sans-serif;
     display:flex;flex-direction:column;align-items:center;
     min-height:100%;
   }
+  body::before,
+  body::after{
+    content:"";
+    position:fixed;
+    inset:auto;
+    border-radius:50%;
+    pointer-events:none;
+    filter:blur(8px);
+    opacity:.55;
+  }
+  body::before{
+    width:320px;height:320px;
+    top:-110px;left:-90px;
+    background:radial-gradient(circle, rgba(200,162,74,.28), transparent 68%);
+  }
+  body::after{
+    width:360px;height:360px;
+    right:-120px;bottom:-120px;
+    background:radial-gradient(circle, rgba(74,157,91,.22), transparent 70%);
+  }
   header{
     text-align:center;
-    padding:18px 12px 4px;
+    padding:28px 16px 8px;
+    position:relative;
+    z-index:1;
   }
   header h1{
     margin:0;
-    font-size:clamp(20px,3.4vw,34px);
-    font-weight:800;
-    letter-spacing:.2px;
+    font-family:"DM Serif Display", serif;
+    font-size:clamp(32px,5vw,58px);
+    font-weight:400;
+    letter-spacing:.02em;
+    line-height:1;
+    text-shadow:0 1px 0 rgba(255,255,255,.5);
   }
   header .sub{
-    margin-top:4px;color:var(--muted);font-size:13px;
+    margin-top:10px;
+    color:var(--muted);
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.22em;
   }
   /* Square responsive stage that holds the SVG (lines/dots/trophy) and the flag overlay */
   .stage{
     position:relative;
     width:min(94vw, 86vh, 920px);
     aspect-ratio:1/1;
-    margin:6px auto 4px;
+    margin:10px auto 10px;
+    z-index:1;
+    animation:stage-in .7s ease both;
+  }
+  .stage::before{
+    content:"";
+    position:absolute;
+    inset:3.5%;
+    border-radius:50%;
+    background:
+      radial-gradient(circle at center, rgba(255,255,255,.84) 0%, rgba(248,243,231,.92) 48%, rgba(215,207,184,.72) 100%);
+    box-shadow:var(--shadow), inset 0 0 0 1px var(--panel-line);
+  }
+  .stage::after{
+    content:"";
+    position:absolute;
+    inset:11.5%;
+    border-radius:50%;
+    border:1px dashed rgba(37,79,59,.16);
+    pointer-events:none;
   }
   .stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
   .conn{fill:none;stroke:var(--line);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
-  .conn.passed,.center-line.passed{stroke:#4a9d5b}
+  .conn.passed,.center-line.passed{stroke:var(--accent);stroke-width:4;}
   .dot{fill:var(--line)}
-  .dot.next-game{fill:#c0563c}
-    .match-node{cursor:default}
+  .dot.next-game{fill:var(--next)}
+  .match-node{cursor:default}
   .center-line{stroke:var(--line);stroke-width:2.2}
+  @keyframes stage-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 
   /* Flags are HTML imgs positioned over the SVG so circular clipping is trivial */
   .flag{
@@ -57,11 +132,11 @@
     border-radius:50%;
     object-fit:cover;
     background:#fff;
-    box-shadow:0 1px 3px rgba(0,0,0,.18);
+    box-shadow:0 8px 20px rgba(31,28,22,.14);
     border:2px solid #fff;
     aspect-ratio:1/1;
     cursor:default;
-    transition:width .25s ease, height .25s ease;
+    transition:width .25s ease, height .25s ease, transform .2s ease, box-shadow .2s ease;
   }
   .flag.r0{width:6.6%}
   .flag.r1{width:5.7%}
@@ -69,18 +144,22 @@
   .flag.r3{width:5.0%}
   .flag.r4{width:5.0%}
   .flag.champ{width:9%;border-color:var(--gold);box-shadow:0 0 0 3px var(--gold),0 2px 8px rgba(0,0,0,.3)}
-  .flag.eliminated{filter:grayscale(.7) opacity(.78)}
+  .flag.eliminated{filter:grayscale(1) opacity(1)}
+  .flag.eliminated:hover{filter:grayscale(0) opacity(1)}
   .flag.win{border-color:var(--gold)}
   .flag.pop{animation:pop .55s cubic-bezier(.2,1.5,.4,1)}
+  .flag:hover{transform:translate(-50%,-50%) scale(1.06);box-shadow:0 14px 26px rgba(31,28,22,.22)}
   @keyframes pop{0%{transform:translate(-50%,-50%) scale(.1);opacity:0}60%{transform:translate(-50%,-50%) scale(1.18)}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
 
   /* Custom hover/tap tooltip showing the match score */
   .tooltip{
     position:fixed;z-index:50;pointer-events:none;
-    background:#1c1b18;color:#f2ede1;
-    padding:7px 12px;border-radius:10px;
+    background:rgba(20,24,22,.94);color:#f7f0e0;
+    padding:10px 14px;border-radius:14px;
     font-size:13px;line-height:1.35;text-align:center;white-space:nowrap;
-    box-shadow:0 6px 18px rgba(0,0,0,.30);
+    border:1px solid rgba(255,255,255,.08);
+    box-shadow:0 14px 34px rgba(0,0,0,.26);
+    backdrop-filter:blur(8px);
     opacity:0;transform:translate(-50%,-100%) translateY(-6px) scale(.96);
     transition:opacity .12s ease, transform .12s ease;
   }
@@ -95,15 +174,25 @@
   .tooltip .tt-teams{font-weight:600;margin-top:2px}
   .tooltip .tt-score{margin-top:3px;font-size:16px;font-weight:800}
   .tooltip .tt-score.pending{font-size:12px;font-weight:500;color:#cfc9bd}
-  .tooltip .tt-lines{margin-top:6px;font-size:11px;font-weight:500;color:#cfc9bd;text-align:middle;white-space:normal}
+  .tooltip .tt-lines{margin-top:6px;font-size:11px;font-weight:500;color:#cfc9bd;text-align:left;white-space:normal;max-width:240px}
   .tooltip .tt-line + .tt-line{margin-top:2px}
   .tooltip .tt-ground{margin-top:4px;font-size:11px;color:#cfc9bd}
 
   footer{
+    width:min(92vw, 760px);
+    margin:2px auto 24px;
     color:var(--muted);font-size:12.5px;text-align:center;
-    padding:2px 12px 22px;line-height:1.5;
+    padding:14px 18px 18px;line-height:1.6;
+    background:rgba(248,243,231,.72);
+    border:1px solid rgba(28,27,24,.08);
+    border-radius:18px;
+    box-shadow:0 14px 40px rgba(37,36,30,.08);
+    backdrop-filter:blur(6px);
+    position:relative;
+    z-index:1;
   }
-  footer a{color:var(--muted)}
+  footer a{color:var(--line);text-decoration:none;border-bottom:1px solid rgba(37,79,59,.2)}
+  footer a:hover{border-bottom-color:rgba(37,79,59,.55)}
   .status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);vertical-align:middle;margin-right:5px}
   .status-dot.ok{background:#4a9d5b}
   .status-dot.err{background:#c0563c}
