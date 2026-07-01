@@ -44,7 +44,9 @@
   }
   .stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
   .conn{fill:none;stroke:var(--line);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+  .conn.passed,.center-line.passed{stroke:#4a9d5b}
   .dot{fill:var(--line)}
+  .dot.next-game{fill:#c0563c}
     .match-node{cursor:default}
   .center-line{stroke:var(--line);stroke-width:2.2}
 
@@ -366,6 +368,15 @@ function winnerTip(model, num){
   tip.round = `Winner of ${tip.round}`;
   return tip;
 }
+function nextPendingDate(model){
+  let nextDate = "";
+  for (const num of [...R32_NUMS, 89,90,91,92,93,94,95,96,97,98,99,100,101,102,104]){
+    const node = model[num];
+    if (!node || node.winner || !node.date) continue;
+    if (!nextDate || node.date < nextDate) nextDate = node.date;
+  }
+  return nextDate;
+}
 
 function connectorPath(num){
   // child ring radius (outer) and this node's radius (inner)
@@ -407,6 +418,7 @@ function trophySVG(){
 function render(model){
   const newWinners = {};
   const flags = []; // {x,y,team,cls,title}
+  const nextDate = nextPendingDate(model);
 
   // 32 outer flags (always shown)
   FLAG_ORDER.forEach((f,i)=>{
@@ -425,7 +437,7 @@ function render(model){
   const nodeNums = [...R32_NUMS, 89,90,91,92,93,94,95,96,97,98,99,100,101,102,104];
   for (const num of nodeNums){
     const lvl = levelOf(num);
-    if (lvl<=4) conns += `<path class="conn" d="${connectorPath(num)}"/>`;
+    if (lvl<=4) conns += `<path class="conn${model[num].winner ? " passed" : ""}" d="${connectorPath(num)}"/>`;
     const ang = angleOf(num);
     if (num===ROOT) continue; // final handled at center
     const [x,y] = pt(RADIUS[lvl], ang);
@@ -437,7 +449,8 @@ function render(model){
                   tip:winnerTip(model, num)});
     } else {
       const t = tipFor(model, num);
-      dots += `<circle class="dot match-node" cx="${x}" cy="${y}" r="6" `+
+      const nextCls = model[num].date && model[num].date===nextDate ? " next-game" : "";
+      dots += `<circle class="dot match-node${nextCls}" cx="${x}" cy="${y}" r="6" `+
               `data-round="${escapeAttr(t.round)}" data-teams="${escapeAttr(t.teams)}" `+
               `data-score="${escapeAttr(t.score||"")}" data-when="${escapeAttr(t.when||"")}" `+
               `data-ground="${escapeAttr(t.ground||"")}"/>`;
@@ -447,8 +460,8 @@ function render(model){
   // Final / center
   const finalNode = model[ROOT];
   const sf1 = pt(RADIUS[4], angleOf(101)), sf2 = pt(RADIUS[4], angleOf(102));
-  let center = `<line class="center-line" x1="${CX}" y1="${CY}" x2="${sf1[0]}" y2="${sf1[1]}"/>
-                <line class="center-line" x1="${CX}" y1="${CY}" x2="${sf2[0]}" y2="${sf2[1]}"/>`;
+  let center = `<line class="center-line${model[101].winner ? " passed" : ""}" x1="${CX}" y1="${CY}" x2="${sf1[0]}" y2="${sf1[1]}"/>
+                <line class="center-line${model[102].winner ? " passed" : ""}" x1="${CX}" y1="${CY}" x2="${sf2[0]}" y2="${sf2[1]}"/>`;
   let champFlag = null;
   if (finalNode.winner){
     newWinners[ROOT] = finalNode.winner;
@@ -458,7 +471,8 @@ function render(model){
   } else {
     const t = tipFor(model, ROOT);
     center += trophySVG();
-    dots += `<circle class="dot match-node" cx="${CX}" cy="${CY}" r="4" `+
+    const nextCls = finalNode.date && finalNode.date===nextDate ? " next-game" : "";
+    dots += `<circle class="dot match-node${nextCls}" cx="${CX}" cy="${CY}" r="4" `+
             `data-round="${escapeAttr(t.round)}" data-teams="${escapeAttr(t.teams)}" `+
             `data-score="${escapeAttr(t.score||"")}" data-when="${escapeAttr(t.when||"")}" `+
             `data-ground="${escapeAttr(t.ground||"")}"/>`;
