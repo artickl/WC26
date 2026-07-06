@@ -120,10 +120,11 @@
   }
   .stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
   .conn{fill:none;stroke:var(--line);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
-  .conn.passed,.center-line.passed{stroke:var(--accent);stroke-width:4;}
+  .conn.passed,.center-line.passed{stroke:var(--accent);stroke-width:6;}
   .dot{fill:var(--line)}
   .dot.next-game{fill:var(--next)}
   .match-node{cursor:default}
+  .match-hit{fill:transparent;pointer-events:all}
   .center-line{stroke:var(--line);stroke-width:2.2}
   @keyframes stage-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 
@@ -551,6 +552,17 @@ function render(model){
   const newWinners = {};
   const flags = []; // {x,y,team,cls,title}
   const nextDate = nextPendingDate(model);
+  const eliminatedTeams = new Set();
+
+  // Once a team loses any decided knockout match, gray out all of its flags.
+  const nodeNums = [...R32_NUMS, 89,90,91,92,93,94,95,96,97,98,99,100,101,102,104];
+  for (const num of nodeNums){
+    const node = model[num];
+    if (!node || !node.winner) continue;
+    const [t1, t2] = node.participants;
+    if (t1 && t1 !== node.winner) eliminatedTeams.add(t1);
+    if (t2 && t2 !== node.winner) eliminatedTeams.add(t2);
+  }
 
   // 32 outer flags (always shown)
   FLAG_ORDER.forEach((f,i)=>{
@@ -558,7 +570,7 @@ function render(model){
     if (!team) return;
     const [x,y] = pt(RADIUS[0], flagAngle(i));
     const win = model[f.num].winner;
-    const elim = win && win!==team; // this team lost its R32 match
+    const elim = eliminatedTeams.has(team);
     flags.push({x,y,team,cls:"r0"+(elim?" eliminated":(win===team?" win":"")),
                 tip:groupTip(team)});
   });
@@ -567,7 +579,6 @@ function render(model){
   let conns = "";
   let passedConns = "";
   let dots = "";
-  const nodeNums = [...R32_NUMS, 89,90,91,92,93,94,95,96,97,98,99,100,101,102,104];
   for (const num of nodeNums){
     const lvl = levelOf(num);
     if (lvl<=4) conns += `<path class="conn" d="${connectorPath(num)}"/>`;
@@ -578,17 +589,19 @@ function render(model){
     if (w){
       newWinners[num] = w;
       const pop = (prevWinners[num]!==w) ? " pop" : "";
+      const elim = eliminatedTeams.has(w) ? " eliminated" : "";
       const wonSlot = winnerIndex(model[num].score);
       if (lvl<=4 && wonSlot!=null) passedConns += `<path class="conn passed" d="${connectorBranchPath(num, wonSlot)}"/>`;
-      flags.push({x,y,team:w,cls:`r${lvl}${pop}`,
+      flags.push({x,y,team:w,cls:`r${lvl}${elim}${pop}`,
                   tip:winnerTip(model, num)});
     } else {
       const t = tipFor(model, num);
       const nextCls = model[num].date && model[num].date===nextDate ? " next-game" : "";
-      dots += `<circle class="dot match-node${nextCls}" cx="${x}" cy="${y}" r="6" `+
-              `data-round="${escapeAttr(t.round)}" data-teams="${escapeAttr(t.teams)}" `+
-              `data-score="${escapeAttr(t.score||"")}" data-when="${escapeAttr(t.when||"")}" `+
-              `data-ground="${escapeAttr(t.ground||"")}"/>`;
+      const data = `data-round="${escapeAttr(t.round)}" data-teams="${escapeAttr(t.teams)}" `+
+                   `data-score="${escapeAttr(t.score||"")}" data-when="${escapeAttr(t.when||"")}" `+
+                   `data-ground="${escapeAttr(t.ground||"")}"`;
+      dots += `<circle class="dot${nextCls}" cx="${x}" cy="${y}" r="6"/>`+
+              `<circle class="match-hit match-node" cx="${x}" cy="${y}" r="24" ${data}/>`;
     }
   }
 
@@ -607,10 +620,11 @@ function render(model){
     const t = tipFor(model, ROOT);
     center += trophySVG();
     const nextCls = finalNode.date && finalNode.date===nextDate ? " next-game" : "";
-    dots += `<circle class="dot match-node${nextCls}" cx="${CX}" cy="${CY}" r="4" `+
-            `data-round="${escapeAttr(t.round)}" data-teams="${escapeAttr(t.teams)}" `+
-            `data-score="${escapeAttr(t.score||"")}" data-when="${escapeAttr(t.when||"")}" `+
-            `data-ground="${escapeAttr(t.ground||"")}"/>`;
+      const data = `data-round="${escapeAttr(t.round)}" data-teams="${escapeAttr(t.teams)}" `+
+       `data-score="${escapeAttr(t.score||"")}" data-when="${escapeAttr(t.when||"")}" `+
+       `data-ground="${escapeAttr(t.ground||"")}"`;
+      dots += `<circle class="dot${nextCls}" cx="${CX}" cy="${CY}" r="4"/>`+
+        `<circle class="match-hit match-node" cx="${CX}" cy="${CY}" r="22" ${data}/>`;
   }
 
   // Assemble SVG (lines + dots + trophy) then the flag overlay
