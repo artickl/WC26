@@ -663,6 +663,7 @@ function escapeHTML(s){ return escapeAttr(s).replace(/>/g,"&gt;"); }
 const tipEl = document.createElement("div");
 tipEl.className = "tooltip";
 document.body.appendChild(tipEl);
+let pinnedTipEl = null;
 
 function showTip(el){
   const d = el.dataset;
@@ -685,23 +686,35 @@ function showTip(el){
   tipEl.style.top  = (flip ? r.bottom : r.top) + "px";
   tipEl.classList.add("on");
 }
-function hideTip(){ tipEl.classList.remove("on"); }
+function hideTip(force=false){
+  if (pinnedTipEl && !force) return;
+  tipEl.classList.remove("on");
+}
 
 // hover (desktop)
 stage.addEventListener("pointerover", e=>{
+  if (pinnedTipEl) return;
   const el = e.target.closest(".flag, .match-node");
   if (el && e.pointerType!=="touch") showTip(el);
 });
 stage.addEventListener("pointerout", e=>{
+  if (pinnedTipEl) return;
   if (e.target.closest(".flag, .match-node") && e.pointerType!=="touch") hideTip();
 });
-// tap (touch): toggle, and dismiss when tapping elsewhere
+// click/tap: pin tooltip on a vertex until user clicks elsewhere
 stage.addEventListener("click", e=>{
   const el = e.target.closest(".flag, .match-node");
-  if (el){ e.stopPropagation(); tipEl.classList.contains("on") ? hideTip() : showTip(el); }
+  if (el){
+    e.stopPropagation();
+    pinnedTipEl = el;
+    showTip(el);
+  }
 });
-document.addEventListener("click", ()=>hideTip());
-window.addEventListener("scroll", hideTip, {passive:true});
+document.addEventListener("click", ()=>{
+  pinnedTipEl = null;
+  hideTip(true);
+});
+window.addEventListener("scroll", ()=>hideTip(), {passive:true});
 
 /* ------------------------------- Update loop ------------------------------ */
 const statusEl = document.getElementById("status");
