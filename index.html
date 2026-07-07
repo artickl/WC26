@@ -180,6 +180,9 @@
   .tooltip .tt-lines{margin-top:6px;font-size:11px;font-weight:500;color:#cfc9bd;text-align:left;white-space:normal;max-width:240px}
   .tooltip .tt-line + .tt-line{margin-top:2px}
   .tooltip .tt-ground{margin-top:4px;font-size:11px;color:#cfc9bd}
+  .tooltip .tt-search{margin-top:6px;font-size:11px}
+  .tooltip .tt-search a{color:#e9d7a7;text-decoration:none;border-bottom:1px solid rgba(233,215,167,.45);pointer-events:auto}
+  .tooltip .tt-search a:hover{border-bottom-color:rgba(233,215,167,.9)}
 
   footer{
     width:min(92vw, 760px);
@@ -668,6 +671,10 @@ let pinnedTipEl = null;
 function showTip(el){
   const d = el.dataset;
   if (!d || !d.teams) return;
+  const canSearch = d.teams && !/\bTBD\b/i.test(d.teams) && /\svs\s/i.test(d.teams);
+  const searchHref = canSearch
+    ? `https://www.google.com/search?q=${encodeURIComponent(d.teams)}`
+    : "";
   const scoreHTML = d.score
     ? `<div class="tt-score">${escapeHTML(d.score)}</div>`
     : `<div class="tt-score pending">${escapeHTML(d.when || "")}</div>`;
@@ -675,9 +682,12 @@ function showTip(el){
     ? `<div class="tt-lines">${d.lines.split("\n").filter(Boolean).map(line => `<div class="tt-line">${escapeHTML(line)}</div>`).join("")}</div>`
     : "";
   const groundHTML = d.ground ? `<div class="tt-ground">${escapeHTML(d.ground)}</div>` : "";
+  const searchHTML = searchHref
+    ? `<div class="tt-search"><a href="${searchHref}" target="_blank" rel="noopener noreferrer">Search on Google</a></div>`
+    : "";
   tipEl.innerHTML =
     (d.round ? `<div class="tt-round">${escapeHTML(d.round)}</div>` : "") +
-    `<div class="tt-teams">${escapeHTML(d.teams)}</div>` + scoreHTML + linesHTML + groundHTML;
+    `<div class="tt-teams">${escapeHTML(d.teams)}</div>` + scoreHTML + linesHTML + groundHTML + searchHTML;
   const r = el.getBoundingClientRect();
   const cx = Math.min(Math.max(r.left + r.width/2, 8), window.innerWidth - 8);
   const flip = r.top < 90; // near top edge -> show below the flag
