@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffffff' stroke='%231c1b18' stroke-width='3'/%3E%3Cpath d='M32 14l9 7-3 11H26l-3-11 9-7z' fill='%231c1b18'/%3E%3Cpath d='M23 21l-10 7 4 12 9 2 4-10-7-11zm18 0l-7 11 4 10 9-2 4-12-10-7zM26 42l-6 8 12 6 12-6-6-8H26z' fill='%231c1b18'/%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚽</text></svg>">
 <style>
   :root{
     --bg:#efe7d2;
@@ -33,6 +33,7 @@
     --muted:#746d60;
     --gold:#c8a24a;
     --accent:#006341;
+    --accent-red: #C8102E;
     --next: #C8102E;
     --shadow:0 24px 80px rgba(37,36,30,.14);
   }
@@ -215,7 +216,7 @@
   <footer>
     <div><span class="status-dot" id="statusDot"></span><span id="status">Loading…</span></div>
     <div style="margin-top:4px">Data: <a href="https://github.com/openfootball">openfootball</a> · Flags: <a href="https://flagcdn.com">flagcdn</a> · Static page, updates in your browser</div>
-    <div style="margin-top:4px">Based on <a href="https://github.com/ShadyMccoy/WC26">github.com/ShadyMccoy/WC26</a></div>
+    <div style="margin-top:4px">Clone me <a href="https://github.com/artickl/WC26">github.com/artickl/WC26</a></div>
   </footer>
 
 <script>
@@ -255,6 +256,25 @@ const ISO = {
 function flagURL(team, w){ // w = flagcdn width bucket
   const iso = ISO[team];
   return iso ? `https://flagcdn.com/${w}/${iso}.png` : "";
+}
+
+/* change favicon dynamically */
+const linkForFavicon = document.querySelector("head > link[rel='icon']");
+
+function faviconTemplate(symbol, teamFlagUrl) {
+  const svg = teamFlagUrl
+    ? `${teamFlagUrl}`
+    : `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${symbol || "⚽"}</text></svg>`)}`;
+  return svg;
+}
+
+function setFaviconForTeam(teamName){
+  const team = (teamName || "").trim();
+  const teamFlagUrl = team ? flagURL(team, "w80") : "";
+  const href = faviconTemplate("⚽", teamFlagUrl);
+  if (linkForFavicon) {
+    linkForFavicon.setAttribute("href", href);
+  }
 }
 
 /* ---- Static bracket skeleton (design §5): match num -> [childNum, childNum].
@@ -716,6 +736,10 @@ stage.addEventListener("click", e=>{
   const el = e.target.closest(".flag, .match-node");
   if (el){
     e.stopPropagation();
+    if (el.classList.contains("flag")) {
+      const teamName = el.getAttribute("alt") || el.dataset.teams || "";
+      setFaviconForTeam(teamName);
+    }
     pinnedTipEl = el;
     showTip(el);
   }
