@@ -1,93 +1,52 @@
-# WC26 — Circular World Cup 2026 Bracket
+# WC26
 
-A **static, single-page** web widget that renders the 2026 World Cup knockout
-bracket as **concentric rings** (Round of 32 on the outside → Final at the
-center, trophy in the middle) and **updates itself in the browser** as matches
-finish. Every team is a **circular flag icon**.
+WC26 is a circular World Cup 2026 knockout map presented as a single-page,
+static web experience. Instead of a traditional left-to-right tree, the bracket
+is drawn as concentric rings, with the early rounds on the outside and the
+final at the center. Teams are represented by circular flag icons, and the
+winning path moves inward like a maze, guiding each successful team toward the
+final as results become available.
 
-→ Open `index.html` — it's a single file, host it on GitHub Pages.
+## Idea
 
-## How it works
+The project is built around a simple visual idea: turn the full knockout stage
+into a radial bracket that feels like a circular tournament map. As matches
+resolve, the winning team advances through the structure like a maze, finding a
+clear route toward the trophy in the middle and making the full path to the
+title visible at a glance.
 
-GitHub Pages only serves files — it never runs code. All the "live" behavior
-happens in the visitor's browser:
+Because the app is fully static, it can be hosted anywhere that serves files.
+All updates happen in the browser, which fetches match data and redraws the
+state of the bracket without requiring a backend or build pipeline.
 
-```
-open page → browser runs the inline JS → fetch() the results feed
-          → build + draw the bracket → re-poll every 2 min
-```
+## Live Version
 
-No backend, no build step, no API key.
+The project is available here:
 
-### Pipeline (all in `index.html`)
+[https://wc26.zavyalov.site/](https://wc26.zavyalov.site/)
 
-```
-fetchResults()   ONLY source-specific code — returns the raw match array
-  ↓
-normalize()      → map of match num → match
-  ↓
-buildModel()     static skeleton + results overlay; winners propagate inward
-  ↓
-layout()         polar (radius, angle) per node; inner angle = mean of children
-  ↓
-render()         SVG lines/dots/trophy + circular flag <img>s, diff-animated
-```
+## Description
 
-### Key ideas
+- Single-page static widget
+- Circular World Cup knockout map for the 2026 FIFA World Cup
+- Match results update in the browser
+- Winning sections are highlighted in bold
+- Losing teams are greyed out after elimination
+- The final winner remains colored through a maze-like path of victories between rounds
+- Winners advance inward toward the center
+- Designed to be lightweight and easy to host
 
-- **Static skeleton, results overlay.** The bracket shape is fixed and known in
-  advance, so the 31-match tree (`CHILDREN` map) is hard-coded once. The feed
-  only supplies *results*; winners propagate inward automatically and any
-  unresolved slot shows a pending dot (TBD).
-- **Flags fill inward.** All 32 teams sit on the outer ring. When a match
-  resolves, the winner's flag appears one ring closer to the center (gold
-  border); the loser greys out. Over the ~3 weeks of knockouts the flags march
-  toward the trophy.
-- **Geometry.** The 16 leaf matches are placed at evenly spaced angles; every
-  inner match sits at the **mean of its two children's angles**, computed
-  bottom-up, so connectors stay clean and converge symmetrically on the center.
-  A DFS of the tree reproduces the reference layout exactly.
+## Credits
 
-## Data source
+This version is based on the original WC26 repository by ShadyMccoy:
+[https://github.com/ShadyMccoy/WC26](https://github.com/ShadyMccoy/WC26)
 
-[`openfootball/worldcup.json`](https://github.com/openfootball/worldcup.json)
-— public domain, **no API key**, **CORS-enabled** (`access-control-allow-origin: *`,
-verified), ~36 KB:
+Flags are provided by Flagpedia through their free flag CDN service:
+[https://flagpedia.net](https://flagpedia.net)
+[https://flagcdn.com](https://flagcdn.com)
 
-```
-https://raw.githubusercontent.com/openfootball/worldcup.json/master/2026/worldcup.json
-```
+Result information comes from openfootball, specifically from the 2026 World Cup feed:
+[https://github.com/openfootball](https://github.com/openfootball)
+[https://raw.githubusercontent.com/openfootball/worldcup.json/master/2026/worldcup.json](https://raw.githubusercontent.com/openfootball/worldcup.json/master/2026/worldcup.json)
 
-It's a git repo, not a live wire, so results lag minutes-to-hours behind the
-final whistle — fine for a bracket that fills in over weeks. The feed is
-isolated behind `fetchResults()` + `normalize()` (the adapter boundary), so a
-true live feed is a one-function swap.
-
-**Winner rule:** check penalties (`p`) → extra time (`et`) → full time (`ft`),
-in that order.
-
-## Flags
-
-No image files are shipped. Each country maps to a 2-letter ISO code and the
-flag URL is built on the fly via [flagcdn.com](https://flagcdn.com):
-
-```
-https://flagcdn.com/w160/de.png   // Germany
-```
-
-Circular icons = the square image clipped with CSS `border-radius:50%`. The only
-hand-authored data is the team-name → ISO table (`ISO` in `index.html`); it must
-match the exact strings the feed uses (e.g. `Bosnia & Herzegovina`, `England` →
-`gb-eng`).
-
-## Update / failure behavior
-
-- Polls every **120 s**; diffs against the last results so only newly-resolved
-  matches animate (a pop-in), no full-bracket flicker.
-- On fetch error the **last-good bracket stays on screen** with a quiet
-  "offline, retrying" stamp — it never blanks.
-
-## Develop
-
-It's one self-contained file. Open `index.html` in a browser. To preview a
-specific tournament state offline, mock the feed response.
+Big thanks to Flagpedia and openfootball for making this project possible.
