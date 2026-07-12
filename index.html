@@ -8,16 +8,16 @@
 <meta property="og:type" content="website" />
 <meta property="og:title" content="World Cup 2026 — Circular Bracket" />
 <meta property="og:description" content="Auto-updating circular bracket for the 2026 World Cup knockout stage. Static, client-side, no backend." />
-<meta property="og:url" content="https://shadymccoy.github.io/WC26/" />
+<meta property="og:url" content="https://wc26.zavyalov.site" />
 <meta property="og:site_name" content="World Cup 2026 Bracket" />
-<meta property="og:image" content="https://shadymccoy.github.io/WC26/preview.jpg" />
+<meta property="og:image" content="https://wc26.zavyalov.site/preview.jpg" />
 <meta property="og:image:alt" content="World Cup 2026 circular knockout bracket" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="World Cup 2026 — Circular Bracket" />
 <meta name="twitter:description" content="Auto-updating circular bracket for the 2026 World Cup knockout stage. Static, client-side, no backend." />
-<meta name="twitter:image" content="https://shadymccoy.github.io/WC26/preview.jpg" />
+<meta name="twitter:image" content="https://wc26.zavyalov.site/preview.jpg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
@@ -151,6 +151,7 @@
   .flag.eliminated{filter:grayscale(1) opacity(1)}
   .flag.eliminated:hover{filter:grayscale(0) opacity(1)}
   .flag.win{border-color:var(--gold)}
+  .flag.bronze{border-color:#b77a3a;box-shadow:0 0 0 2px rgba(183,122,58,.28),0 8px 20px rgba(31,28,22,.14)}
   .flag.pop{animation:pop .55s cubic-bezier(.2,1.5,.4,1)}
   .flag:hover{transform:translate(-50%,-50%) scale(1.06);box-shadow:0 14px 26px rgba(31,28,22,.22)}
   @keyframes pop{0%{transform:translate(-50%,-50%) scale(.1);opacity:0}60%{transform:translate(-50%,-50%) scale(1.18)}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
@@ -282,6 +283,7 @@ function setFaviconForTeam(teamName){
    the leaves whose two participants are the team flags. (Match 103, the
    third-place play-off, is intentionally outside the radial tree.) */
 const ROOT = 104;
+const THIRD_PLACE = 103;
 const CHILDREN = {
   89:[74,77], 90:[73,75], 91:[76,78], 92:[79,80],
   93:[83,84], 94:[81,82], 95:[86,88], 96:[85,87],
@@ -291,6 +293,8 @@ const CHILDREN = {
 };
 const R32_NUMS = [73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88];
 const R32SET = new Set(R32_NUMS);
+const TREE_MATCH_NUMS = [...R32_NUMS, 89,90,91,92,93,94,95,96,97,98,99,100,101,102,104];
+const ALL_MATCH_NUMS = [...TREE_MATCH_NUMS, THIRD_PLACE];
 
 /* Reverse of CHILDREN: match num -> its parent (the next-round match its winner
    advances into). R32 leaves point at their R16 match; the Final (ROOT) has no
@@ -311,6 +315,7 @@ function levelOf(num){
 
 /* --------------------------- Geometry (design §6) -------------------------- */
 const CX = 500, CY = 500;
+const THIRD_PLACE_POS = [500, 650];
 // radius per ring level (viewBox units). 0 = outer flags … 5 = center.
 const RADIUS = {0:430, 1:344, 2:260, 3:178, 4:98, 5:0};
 const STEP = 360/32; // angular slot per outer flag
@@ -387,7 +392,9 @@ function scoreLabel(score){
 function buildModel(feed){
   const node = {}; // num -> {participants:[t1,t2|null], winner:string|null, score, label}
   const _w = {};
+  const _l = {};
   function participants(num){
+    if (num===THIRD_PLACE) return [loser(101), loser(102)];
     if (R32SET.has(num)){
       const m = feed[num] || {};
       return [m.team1 || null, m.team2 || null];
@@ -404,7 +411,16 @@ function buildModel(feed){
     if (idx!=null && p[idx]) w = p[idx];
     return (_w[num] = w);
   }
-  for (const numStr of [...R32_NUMS, 89,90,91,92,93,94,95,96,97,98,99,100,101,102,104]){
+  function loser(num){
+    if (num in _l) return _l[num];
+    const p = participants(num);
+    const sc = (feed[num]||{}).score;
+    const idx = winnerIndex(sc);
+    let l = null;
+    if (idx!=null && p[idx===0 ? 1 : 0]) l = p[idx===0 ? 1 : 0];
+    return (_l[num] = l);
+  }
+  for (const numStr of ALL_MATCH_NUMS){
     const num = +numStr;
     const p = participants(num);
     const m = feed[num] || {};
@@ -513,7 +529,7 @@ function winnerTip(model, num){
 }
 function nextPendingDate(model){
   let nextDate = "";
-  for (const num of [...R32_NUMS, 89,90,91,92,93,94,95,96,97,98,99,100,101,102,104]){
+  for (const num of ALL_MATCH_NUMS){
     const node = model[num];
     if (!node || node.winner || !node.date) continue;
     if (!nextDate || node.date < nextDate) nextDate = node.date;
@@ -578,8 +594,7 @@ function render(model){
   const eliminatedTeams = new Set();
 
   // Once a team loses any decided knockout match, gray out all of its flags.
-  const nodeNums = [...R32_NUMS, 89,90,91,92,93,94,95,96,97,98,99,100,101,102,104];
-  for (const num of nodeNums){
+  for (const num of ALL_MATCH_NUMS){
     const node = model[num];
     if (!node || !node.winner) continue;
     const [t1, t2] = node.participants;
@@ -602,7 +617,7 @@ function render(model){
   let conns = "";
   let passedConns = "";
   let dots = "";
-  for (const num of nodeNums){
+  for (const num of TREE_MATCH_NUMS){
     const lvl = levelOf(num);
     if (lvl<=4) conns += `<path class="conn" d="${connectorPath(num)}"/>`;
     const ang = angleOf(num);
@@ -620,6 +635,24 @@ function render(model){
     } else {
       const t = tipFor(model, num);
       const nextCls = model[num].date && model[num].date===nextDate ? " next-game" : "";
+      const data = `data-round="${escapeAttr(t.round)}" data-teams="${escapeAttr(t.teams)}" `+
+                   `data-score="${escapeAttr(t.score||"")}" data-when="${escapeAttr(t.when||"")}" `+
+                   `data-ground="${escapeAttr(t.ground||"")}"`;
+      dots += `<circle class="dot${nextCls}" cx="${x}" cy="${y}" r="6"/>`+
+              `<circle class="match-hit match-node" cx="${x}" cy="${y}" r="24" ${data}/>`;
+    }
+  }
+
+  const thirdPlaceNode = model[THIRD_PLACE];
+  if (thirdPlaceNode){
+    const [x, y] = THIRD_PLACE_POS;
+    const t = tipFor(model, THIRD_PLACE);
+    if (thirdPlaceNode.winner){
+      newWinners[THIRD_PLACE] = thirdPlaceNode.winner;
+      const pop = (prevWinners[THIRD_PLACE]!==thirdPlaceNode.winner) ? " pop" : "";
+      flags.push({x,y,team:thirdPlaceNode.winner,cls:`r1 bronze${pop}`,tip:t});
+    } else {
+      const nextCls = thirdPlaceNode.date && thirdPlaceNode.date===nextDate ? " next-game" : "";
       const data = `data-round="${escapeAttr(t.round)}" data-teams="${escapeAttr(t.teams)}" `+
                    `data-score="${escapeAttr(t.score||"")}" data-when="${escapeAttr(t.when||"")}" `+
                    `data-ground="${escapeAttr(t.ground||"")}"`;
@@ -676,6 +709,7 @@ function render(model){
 }
 
 function roundName(num){
+  if (num===THIRD_PLACE) return "Third-place play-off";
   const l = levelOf(num);
   return ["Group","Round of 32","Round of 16","Quarter-final","Semi-final","Final"][l];
 }
